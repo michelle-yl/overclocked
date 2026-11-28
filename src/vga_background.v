@@ -104,19 +104,20 @@ module vga_background(
     wire heat_write;
     wire heat_enable;
 
-    // NEW: Item display signals
-    wire [8:0] item_x;
-    wire [7:0] item_y;
-    wire [5:0] item_color;
-    wire item_write;
-    wire item_enable;
-
     // Draw the chef on top of the kitchen background
     sprite_renderer chef_renderer (
         .CLOCK_50(CLOCK_50),
         .resetn(KEY[0]),
         .player_x(player_x),
         .player_y(player_y),
+
+        // NEW: Item display - item drawn in the chef's hands
+        .held(held),
+
+        // NEW: Plate and stove - plate contents and patty drawn under the chef
+        .plate(plate),
+        .stove_state(stove_state),
+
         .VGA_x(chef_x),
         .VGA_y(chef_y),
         .VGA_color(chef_color),
@@ -161,46 +162,26 @@ module vga_background(
         .VGA_write(heat_write)
     );
 
-    // NEW: Item display (held item, stove patty, plate contents)
-    // Lowest priority: draws only when no other renderer is writing
-    assign item_enable = !chef_busy && !chef_write && !order_write && !heat_write;
-
-    helditem item_graphics (
-        .clk(CLOCK_50),
-        .resetn(KEY[0]),
-        .enable(item_enable),
-        .held(held),
-        .stove(stove_state),
-        .plate(plate),
-        .VGAx(item_x),
-        .VGAy(item_y),
-        .VGAcolor(item_color),
-        .VGAwrite(item_write)
-    );
-
     // NEW: Milestone 2
     // Select which renderer controls the VGA adapter inputs
     //
     // The chef has highest priority.
     // The order display has second priority.
     // The heat bar uses VGA when both are not writing.
-    // The item display uses VGA when none of the others are writing.
+    // (Held item, plate, and stove are drawn by the chef renderer.)
     //
     // Only one pixel can be written per clock cycle.
 
     assign X = chef_write ? chef_x :
-               order_write ? order_x :
-               heat_write ? heat_x : item_x;
+               order_write ? order_x : heat_x;
 
     assign Y = chef_write ? chef_y :
-               order_write ? order_y :
-               heat_write ? heat_y : item_y;
+               order_write ? order_y : heat_y;
 
     assign color = chef_write ? chef_color :
-                   order_write ? order_color :
-                   heat_write ? heat_color : item_color;
+                   order_write ? order_color : heat_color;
 
-    assign write = chef_write || order_write || heat_write || item_write;
+    assign write = chef_write || order_write || heat_write;
 
     // Instantiate the VGA adapter
     vga_adapter VGA (

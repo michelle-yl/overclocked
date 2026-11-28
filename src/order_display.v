@@ -75,15 +75,16 @@ module order_display(
 
     // Calculate the position and colour of each pixel
     always @(*) begin
-        VGA_x = 9'd224; //bun starts at x = 224 y = 8
-        VGA_y = 8'd8 + {4'b0000, row}; //y = 8 + current row number vga y is 8 bits row is 4 bits 
+        // Boxes sit on the wall between the fridge and the stove
+        VGA_x = 9'd128; //bun starts at x = 128 y = 10
+        VGA_y = 8'd10 + {4'b0000, row}; //y = 10 + current row number vga y is 8 bits row is 4 bits
 
         // Grey represents an ingredient that is not required
         VGA_color = 6'b010101; 
 
         // First box: bun
         if (ingredient == 2'd0) begin //when ingredient = 0
-            VGA_x = 9'd224 + {5'b00000, column}; // box is x = 224, y = 8, determines horizontal pixel location 
+            VGA_x = 9'd128 + {5'b00000, column}; // box is x = 128, y = 10, determines horizontal pixel location
 
             if (required_ingredients[0]) //checks whether a bun is required 
                 VGA_color = 6'b111000;
@@ -91,7 +92,7 @@ module order_display(
 
         // Second box: meat
         else if (ingredient == 2'd1) begin
-            VGA_x = 9'd248 + {5'b00000, column}; //box is x = 248 y = 8
+            VGA_x = 9'd152 + {5'b00000, column}; //box is x = 152 y = 10
  
             if (required_ingredients[1]) //is meat required? //if not default is gray
                 VGA_color = 6'b100000; 
@@ -99,7 +100,7 @@ module order_display(
 
         // Third box: lettuce 
         else if (ingredient == 2'd2) begin 
-            VGA_x = 9'd272 + {5'b00000, column}; //box is x = 272 y = 8
+            VGA_x = 9'd176 + {5'b00000, column}; //box is x = 176 y = 10
 
             if (required_ingredients[2]) //is lettuce required?
                 VGA_color = 6'b001100;

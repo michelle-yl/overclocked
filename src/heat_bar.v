@@ -18,8 +18,9 @@ module heat_bar(
 );
 
     // The heat bar is 64 pixels wide and 8 pixels tall
-    // It is positioned below the burger order display
-    parameter BAR_X = 224; 
+    // It is positioned below the burger order display,
+    // on the wall between the fridge and the stove
+    parameter BAR_X = 128;
     parameter BAR_Y = 32;
 
     // Track the 512 pixels in the heat bar
