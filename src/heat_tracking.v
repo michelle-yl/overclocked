@@ -1,6 +1,6 @@
-module trackheat(clk, resetn, tick1s, key, inplay, overclk, heat, warning, meltdown);
+module trackheat(clk, resetn, tick1s, key, inplay, overclk, heat, meltdown);
 input clk, resetn, tick1s, key, inplay;
-output overclk, warning;
+output overclk;
 output reg [4:0] heat;
 output reg meltdown;
 
@@ -8,7 +8,6 @@ parameter NORMAL = 1'b0, OVERCLK = 1'b1;
 parameter RISE = 5'd4, FALL = 5'd2;
 reg state;
 
-assign warning = heat[4] & heat[3];
 assign overclk = (state == OVERCLK);
 
 always @(posedge clk)

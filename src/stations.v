@@ -11,9 +11,9 @@ begin
     station = NONE;
     if (idle)
     begin
-        if (tilex == 5'd2  && tiley == 4'd4)  station = BUN;
-        else if (tilex == 5'd4  && tiley == 4'd4)  station = LETTUCE;
-        else if (tilex == 5'd6  && tiley == 4'd4)  station = PATTY;
+        if (tilex == 5'd2  && tiley == 4'd5)  station = BUN;
+        else if (tilex == 5'd4  && tiley == 4'd5)  station = LETTUCE;
+        else if (tilex == 5'd6  && tiley == 4'd5)  station = PATTY;
         else if (tilex == 5'd14 && tiley == 4'd4)  station = STOVE;
         else if (tilex == 5'd10 && (tiley == 4'd7 || tiley == 4'd9))
                                                    station = PLATE;

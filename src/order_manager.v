@@ -3,20 +3,14 @@ module order_manager(
     input wire CLOCK_50,
     input wire resetn,
     input wire correct_order,
+    input wire [1:0] randorder,
     output reg [1:0] order_id,
     output reg [2:0] required_ingredients
 );
 
-    // Move through four burger recipes after successful submissions
     always @(posedge CLOCK_50) begin
-        if (!resetn)
-            order_id <= 2'd0;
-        else if (correct_order) begin //once it gets to last order id it will return to the first for now its a counter
-            if (order_id == 2'd3)
-                order_id <= 2'd0;
-            else
-                order_id <= order_id + 1'b1;
-        end
+        if (!resetn || correct_order)
+            order_id <= randorder;
     end
 
     // Ingredient bits: [2] lettuce, [1] meat, [0] bun

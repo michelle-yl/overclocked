@@ -2,9 +2,9 @@ module stove(clk, resetn, gametick, space, held, state, progress, give);
 input clk, resetn, gametick, space;
 input [2:0] held;
 output reg [1:0] state;
-output reg [3:0] progress;
+output reg [3:0] progress; // increment 16 * 19 gametick
 output [2:0] give;
-reg [4:0] tickcount;
+reg [4:0] tickcount; // slow counter for 19 bits
 
 `include "defs.vh"
 parameter TICKS = 19;

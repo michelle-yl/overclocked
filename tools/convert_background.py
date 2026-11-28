@@ -8,45 +8,64 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets"
 img = Image.open(os.path.join(ASSETS, "kitchen.png")).convert("RGB")
 img = img.resize((320, 240), Image.Resampling.NEAREST)
 
-# ---------------- Station rectangles ----------------
-# Placeholder art: one solid 16x16 rectangle per station, drawn on the
-# counter tile the chef faces. Tile (tx, ty) covers pixels
-# x = 16*tx .. 16*tx+15, y = 16*ty .. 16*ty+15.
+# ---------------- Station tiles ----------------
+# Each station is a 16x16 vga_*.png pasted on its tile. Tile (tx, ty) covers
+# pixels x = 16*tx .. 16*tx+15, y = 16*ty .. 16*ty+15.
 # Must match the chef tiles in src/stations.v (chef stands one tile below
-# the top-row stations, beside the island, above the trash).
-#
-# Colours use only the 4 levels a 6-bit colour can show (0, 85, 170, 255
-# per channel), so the MIF shows exactly these. Ingredient colours match
-# order_display.v.
+# the crates, beside the island, above the trash).
+# Transparent pixels (plate corners) let the art underneath show through.
+# The stove has no tile: its patty is drawn live by the hardware.
 
 TILE = 16
 
-def tile_rect(tx, ty, colour, outline=True):
-    x0, y0 = tx * TILE, ty * TILE
-    for y in range(y0, y0 + TILE):
-        for x in range(x0, x0 + TILE):
-            edge = x in (x0, x0 + TILE - 1) or y in (y0, y0 + TILE - 1)
-            # 1 px black border so stations stand out from the art behind them
-            img.putpixel((x, y), (0, 0, 0) if (outline and edge) else colour)
-
 COUNTER = (170, 85, 0)     # 100100 brown: plain island counter (not a station)
-BUN     = (255, 170, 0)    # 111000 same as order_display bun
-LETTUCE = (0, 255, 0)      # 001100 same as order_display lettuce
-RAW     = (255, 85, 85)    # 110101 pink: raw patty crate
-STOVE   = (85, 85, 85)     # 010101 dark grey
-PLATE   = (255, 255, 255)  # 111111 white
-TRASH   = (0, 0, 0)        # 000000 black
 
 # Island counter, row 8, x 6..13 (chef can't walk here, see chef_mvmt.v floor)
 for tx in range(6, 14):
-    tile_rect(tx, 8, COUNTER, outline=False)
+    for y in range(8 * TILE, 9 * TILE):
+        for x in range(tx * TILE, (tx + 1) * TILE):
+            img.putpixel((x, y), COUNTER)
 
-tile_rect(2, 3, BUN)        # chef stands at (2,4)
-tile_rect(4, 3, LETTUCE)    # chef stands at (4,4)
-tile_rect(6, 3, RAW)        # chef stands at (6,4)
-tile_rect(14, 3, STOVE)     # chef stands at (14,4)
-tile_rect(10, 8, PLATE)     # chef stands at (10,7) or (10,9)
-tile_rect(3, 11, TRASH)     # chef stands at (3,10)
+def tile(name, tx, ty):
+    # Bottom-aligned on tile (tx, ty): a 16x32 image also covers the tile above
+    t = Image.open(os.path.join(ASSETS, name)).convert("RGBA")
+    img.paste(t, (tx * TILE, (ty + 1) * TILE - t.height), t)
+
+tile("vga_crate_bun.png",     2, 4)    # chef stands at (2,5)
+tile("vga_crate_lettuce.png", 4, 4)    # chef stands at (4,5)
+tile("vga_crate_meat.png",    6, 4)    # chef stands at (6,5)
+tile("vga_plate.png",        10, 8)    # chef stands at (10,7) or (10,9)
+tile("vga_trash.png",         3, 11)   # chef stands at (3,10)
+
+# ---------------- 6-bit colour reduction ----------------
+# 6-bit colour = 64 colours (each channel 0/85/170/255). Pick, per pixel,
+# the palette colour closest in CIELAB (perceptual) space instead of
+# rounding each channel on its own: keeps hues (yellow wall stays yellow,
+# shadows stay warm) and avoids the harsh look of the old >> 6 truncation.
+# Station colours above are already palette colours, so they map to
+# themselves.
+import numpy as np
+
+def to_lab(rgb):
+    c = np.asarray(rgb, float) / 255
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    xyz = c @ np.array([[0.4124, 0.2126, 0.0193],
+                        [0.3576, 0.7152, 0.1192],
+                        [0.1805, 0.0722, 0.9505]])
+    xyz /= [0.95047, 1.0, 1.08883]
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16,
+                     500 * (f[..., 0] - f[..., 1]),
+                     200 * (f[..., 1] - f[..., 2])], -1)
+
+LEVELS = np.array([(i >> 4 & 3, i >> 2 & 3, i & 3) for i in range(64)])
+PAL_LAB = to_lab(LEVELS * 85)
+pix_lab = to_lab(np.array(img))                               # 240x320x3
+dist = ((pix_lab[:, :, None, :] - PAL_LAB[None, None]) ** 2).sum(-1)
+INDEX = dist.argmin(-1)                                       # 6-bit code
+
+def reduce(x, y):
+    return tuple(LEVELS[INDEX[y, x]])
 
 with open(os.path.join(ASSETS, "kitchen_background.mif"), "w") as f:
     f.write("WIDTH=6;\n")
@@ -57,11 +76,7 @@ with open(os.path.join(ASSETS, "kitchen_background.mif"), "w") as f:
 
     for y in range(240):
         for x in range(320):
-            r, g, b = img.getpixel((x, y))
-
-            r = r >> 6
-            g = g >> 6
-            b = b >> 6
+            r, g, b = reduce(x, y)
 
             colour = (r << 4) | (g << 2) | b
             address = y * 320 + x
@@ -73,11 +88,7 @@ preview = Image.new("RGB", (320, 240))
 
 for y in range(240):
     for x in range(320):
-        r, g, b = img.getpixel((x, y))
-
-        r = (r >> 6) * 85
-        g = (g >> 6) * 85
-        b = (b >> 6) * 85
+        r, g, b = (c * 85 for c in reduce(x, y))
 
         preview.putpixel((x, y), (r, g, b))
 

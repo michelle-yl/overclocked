@@ -978,6 +978,7 @@ set_global_assignment -name VERILOG_FILE src/stations.v
 set_global_assignment -name VERILOG_FILE src/interactions.v
 set_global_assignment -name VERILOG_FILE src/stove.v
 set_global_assignment -name VERILOG_FILE src/heat_tracking.v
+set_global_assignment -name VERILOG_FILE src/game_fsm.v
 set_global_assignment -name VERILOG_FILE src/input_ctrl.v
 set_global_assignment -name VERILOG_FILE src/lfsr.v
 set_global_assignment -name VERILOG_FILE src/display_held.v

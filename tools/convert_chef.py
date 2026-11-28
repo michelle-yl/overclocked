@@ -9,7 +9,7 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets"
 SIZE = 32
 
 # Open the chef image and keep its transparency
-img = Image.open(os.path.join(ASSETS, "chef.png")).convert("RGBA")
+img = Image.open(os.path.join(ASSETS, "vga_chef.png")).convert("RGBA")
 
 # Crop away extra transparent space around the chef
 bbox = img.getbbox()

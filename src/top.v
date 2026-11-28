@@ -50,7 +50,7 @@ module top (
     wire [3:0] tiley;           // Tile row
     wire idle;                  // 1 when chef is standing still on a tile
 
-    // NEW: Milestone 2 - Stations and interactions
+    // Stations and interactions
     wire space;                 // one-clock Space press, on a gametick
     wire [2:0] station;         // station next to the chef (defs.vh codes)
     wire [2:0] held;            // item in the chef's hands (defs.vh codes)
@@ -58,7 +58,7 @@ module top (
     wire serve;                 // one-clock pulse: check the plate
     wire done;                  // order_verify has answered
 
-    // NEW: Milestone 2 - Stove
+    // Stove
     wire [1:0] stove_state;     // EMPTY, COOKING, COOKED, BURNT
     wire [3:0] stove_progress;  // 0-15 through the current cook or burn
     wire [2:0] stove_give;      // what the chef holds after using the stove
@@ -67,19 +67,20 @@ module top (
     wire [3:0] t_min, t_tens, t_ones;
     wire timeup;                // 1 when timer reaches 0:00
 
-    // NEW: Overclock heat
+    // Overclock heat
     wire boost;                 // overclock active (from heat FSM), speeds up gametick
     wire [4:0] heat;            // 0-31
-    wire heat_warn;             // heat is 24 or more
     wire meltdown;              // one-clock pulse when heat reaches 31
     wire playing;               // game still running (not time up, not melted)
+    wire [1:0] game_state;
+    wire start;
 
-    // NEW: Milestone 2 - Order management
+    // Order management
     wire [1:0] order_id;        // Current burger recipe (0-3)
     wire [2:0] required_ingredients;
-    //wire [15:0] lfsr_q;         // free-running pseudo-random value
+    wire [15:0] lfsr_q;         // free-running pseudo-random value
 
-    // NEW: Milestone 2 - Verification and scoring
+    // Verification and scoring
     wire correct_order;
     wire incorrect_order;
     wire [11:0] score;          // BCD: {hundreds, tens, ones}
@@ -137,7 +138,7 @@ module top (
     movechef chef (
         .clk(CLOCK_50),
         .clr(resetn),
-        .gametick(gametick),
+        .gametick(gametick & playing),
         .up(move_up),
         .down(move_down),
         .left(move_left),
@@ -165,17 +166,16 @@ module top (
 
     // ---------------- Overclock heat ----------------
 
-    // temp until game_fsm
-    reg melted;
-
-    always @(posedge CLOCK_50) begin
-        if (!resetn)
-            melted <= 0;
-        else if (meltdown)
-            melted <= 1;
-    end
-
-    assign playing = !timeup && !melted;
+    gamefsm gamestate (
+        .clk(CLOCK_50),
+        .resetn(resetn),
+        .interact(interact),
+        .timeup(timeup),
+        .meltdown(meltdown),
+        .state(game_state),
+        .playing(playing),
+        .start(start)
+    );
 
     // Overclock FSM and heat counter.
     // Heat +4 per second while boosting, -2 per second otherwise.
@@ -187,7 +187,6 @@ module top (
         .inplay(playing),
         .overclk(boost),
         .heat(heat),
-        .warning(heat_warn),
         .meltdown(meltdown)
     );
 
@@ -239,7 +238,7 @@ module top (
     stove cooker (
         .clk(CLOCK_50),
         .resetn(resetn),
-        .gametick(gametick),
+        .gametick(gametick & playing),
         .space(space && station == STOVE),
         .held(held),
         .state(stove_state),
@@ -259,16 +258,16 @@ module top (
 
     // Free-running random source. Never reset, so the moment the
     // player resets or serves decides which value gets picked.
-    //lfsr16b rng (
-      //  .clk(CLOCK_50),
-      //  .q(lfsr_q)
-    //);
+    lfsr16b rng (
+        .clk(CLOCK_50),
+        .q(lfsr_q)
+    );
 
     order_manager orders (
         .CLOCK_50(CLOCK_50),
         .resetn(resetn),
-        .correct_order(correct_order),
-       // .randorder(lfsr_q[1:0]),        // next recipe, picked at random
+        .correct_order(correct_order | start),
+        .randorder(lfsr_q[1:0]),        // next recipe, picked at random
         .order_id(order_id),
         .required_ingredients(required_ingredients)
     );
@@ -319,14 +318,12 @@ module top (
         .VGA_SYNC_N(VGA_SYNC_N),
         .VGA_CLK(VGA_CLK),
 
-        //NEW:
         .player_x(chefx),
         .player_y(chefy),
 
         .order_id(order_id),
         .required_ingredients(required_ingredients),
 
-        // NEW: Temporary heat value for testing the graphic
         .heat_level({heat, 1'b0}),  // heat 0-31 doubled for the 64 px bar
 
         // Item display: held item, stove patty, plate contents
@@ -381,18 +378,17 @@ module top (
 
     // ---------------- LEDs ----------------
 
-    // NEW: Milestone 2 - kitchen debugging LEDs
+    // kitchen debugging LEDs
     // LEDR[2:0] = held item (defs.vh: 0 empty, 1 bun, 2 lettuce,
     //             3 raw, 4 cooked, 5 burnt)
     // LEDR[4:3] = stove state (0 empty, 1 cooking, 2 cooked, 3 burnt)
     // LEDR[5]   = overclock active (boost)
     // LEDR[6]   = meltdown happened (stays on until reset)
-    // LEDR[9]   = heat warning (24+); stays on after a meltdown since heat stays 31
     assign LEDR[2:0] = held;
     assign LEDR[4:3] = stove_state;
     assign LEDR[5] = boost;
 
-    // NEW: Milestone 2 - Remember the last submission result
+    // Remember the last submission result
     //
     // LEDR[8] = last burger was correct
     // LEDR[7] = last burger was incorrect
@@ -416,9 +412,9 @@ module top (
         end
     end
 
-    assign LEDR[6] = melted;
+    assign LEDR[6] = (game_state == 2'd3);
     assign LEDR[7] = last_incorrect;
     assign LEDR[8] = last_correct;
-    assign LEDR[9] = heat_warn;
+    assign LEDR[9] = (game_state == 2'd2);
 
 endmodule

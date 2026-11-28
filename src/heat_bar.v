@@ -87,7 +87,7 @@ module heat_bar(
         VGA_color = 6'b010101;
 
         // Fill the bar up to the current heat value
-        if (column < displayed_heat) begin //is the column im currently drawing less than the heat level
+        if (column < displayed_heat || displayed_heat == 6'd62) begin //is the column im currently drawing less than the heat level
 
             // Low heat: green
             if (displayed_heat <= 6'd20) //if betwene 0 to 20 then green
