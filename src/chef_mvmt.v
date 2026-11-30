@@ -9,7 +9,7 @@ output idle;
 
 // set starting pos
 parameter IDLE = 1'b0, MOVE = 1'b1, UP = 2'd0, DOWN = 2'd1, LEFT = 2'd2, RIGHT = 2'd3;
-parameter STARTX = 9'd32, STARTY = 8'd80;
+parameter STARTX = 9'd160, STARTY = 8'd112; // tile (10,7), just above the plate
 
 reg state;
 reg [1:0] stepdir;

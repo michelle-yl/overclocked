@@ -8,8 +8,8 @@ module top (
     // ---------------- Ports ----------------
 
     input wire CLOCK_50;        // DE-series 50 MHz clock signal
-    input wire [9:0] SW;        // DE-series switches
-    input wire [3:0] KEY;       // Pushbuttons, KEY[0] = active-low reset
+    input wire [9:0] SW;        // DE-series switches (unused)
+    input wire [3:0] KEY;       // Pushbuttons, KEY[0] = active-low reset (KEY[3:1] unused)
 
     input wire PS2_CLK;         // PS/2 keyboard
     input wire PS2_DAT;
@@ -301,12 +301,13 @@ module top (
     // ---------------- VGA display ----------------
 
     // Kitchen background with chef and current order drawn on top.
+    // NEW: title and game-over screens (with the final score) outside play.
     // The updated vga_background module handles which renderer
     // gets to send pixels to the VGA adapter.
 
     vga_background background (
         .CLOCK_50(CLOCK_50),
-        .KEY({KEY[3:1], resetn}),
+        .KEY({3'b111, resetn}),   // only KEY[0] (via resetn) is wired; KEY[3:1] tied off (released)
         .LEDR(),
 
         .VGA_R(VGA_R),
@@ -329,14 +330,17 @@ module top (
         // Item display: held item, stove patty, plate contents
         .held(held),
         .stove_state(stove_state),
-        .plate(plate)
+        .plate(plate),
+
+        // Title / game-over screens
+        .game_state(game_state),
+        .score(score)
     );
 
     // ---------------- HEX displays ----------------
 
     // HEX5-3: score, BCD so it reads in decimal (e.g. 120)
     // HEX2-0: game timer (m ss)
-    //         SW[9] = 1 swaps in debug: plate bits, stove progress, held item
 
     wire [3:0] hex5_value = score[11:8];
     wire [3:0] hex4_value = score[7:4];
@@ -357,9 +361,9 @@ module top (
         .out(HEX3)
     );
 
-    wire [3:0] hex2_value = SW[9] ? {1'b0, plate}  : t_min;
-    wire [3:0] hex1_value = SW[9] ? stove_progress : t_tens;
-    wire [3:0] hex0_value = SW[9] ? {1'b0, held}   : t_ones;
+    wire [3:0] hex2_value = t_min;
+    wire [3:0] hex1_value = t_tens;
+    wire [3:0] hex0_value = t_ones;
 
     hex7seg hx2 (
         .in(hex2_value),

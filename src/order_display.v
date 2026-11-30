@@ -9,7 +9,7 @@ module order_display(
     output reg [8:0] VGA_x, //position of pixel
     output reg [7:0] VGA_y,
     output reg [5:0] VGA_color, //color of pixel 6-bit
-    output wire VGA_write //whether to write pixel into memory 
+    output reg VGA_write //whether to write pixel into memory 
 );
 
     // Three ingredient boxes, each 16x16 pixels
@@ -73,43 +73,52 @@ module order_display(
         end
     end
 
-    // Calculate the position and colour of each pixel
-    always @(*) begin
-        // Boxes sit on the wall between the fridge and the stove
-        VGA_x = 9'd128; //bun starts at x = 128 y = 10
-        VGA_y = 8'd10 + {4'b0000, row}; //y = 10 + current row number vga y is 8 bits row is 4 bits
+    // NEW: Order icons
+    // Icon pictures, 16x16 each, made by tools/convert_order.py.
+    // Address = {not_needed, ingredient, row, col}:
+    // the first half is the full-colour icons, the second half is grey
+    // icons for ingredients the order doesn't need.
+    // The wall behind each icon is baked in, so no mask is needed.
+    (* ram_init_file = "assets/order_sprite.mif" *)
+    reg [5:0] order_memory [0:2047];
 
-        // Grey represents an ingredient that is not required
-        VGA_color = 6'b010101; 
+    // Is the ingredient in the current box part of the order?
+    // (ingredient 3 never happens, pixel_count stops at 767)
+    wire needed = (ingredient == 2'd0) ? required_ingredients[0] : //bun
+                  (ingredient == 2'd1) ? required_ingredients[1] : //meat
+                  (ingredient == 2'd2) ? required_ingredients[2] : //lettuce
+                  1'b0;
 
-        // First box: bun
-        if (ingredient == 2'd0) begin //when ingredient = 0
-            VGA_x = 9'd128 + {5'b00000, column}; // box is x = 128, y = 10, determines horizontal pixel location
+    // pixel_count is already {ingredient, row, column}
+    wire [10:0] order_address = {~needed, pixel_count};
 
-            if (required_ingredients[0]) //checks whether a bun is required 
-                VGA_color = 6'b111000;
-        end
-
-        // Second box: meat
-        else if (ingredient == 2'd1) begin
-            VGA_x = 9'd152 + {5'b00000, column}; //box is x = 152 y = 10
- 
-            if (required_ingredients[1]) //is meat required? //if not default is gray
-                VGA_color = 6'b100000; 
-        end
-
-        // Third box: lettuce 
-        else if (ingredient == 2'd2) begin 
-            VGA_x = 9'd176 + {5'b00000, column}; //box is x = 176 y = 10
-
-            if (required_ingredients[2]) //is lettuce required?
-                VGA_color = 6'b001100;
-        end
-    end
+    // Calculate the position of each pixel
+    // Boxes sit on the wall between the fridge and the stove, 24 pixels apart:
+    // bun at x = 128, meat at x = 152, lettuce at x = 176, all at y = 10
+    wire [8:0] next_x = (ingredient == 2'd0) ? 9'd128 + {5'b00000, column} :
+                        (ingredient == 2'd1) ? 9'd152 + {5'b00000, column} :
+                                               9'd176 + {5'b00000, column};
+    wire [7:0] next_y = 8'd10 + {4'b0000, row}; //y = 10 + current row number
 
     // Only send pixels when the chef isn't using VGA
     // Also wait until the displayed order matches the current order
-    assign VGA_write = drawing && enable && resetn && 
-                       (order_id == displayed_order);
+    wire next_write = drawing && enable && resetn &&
+                      (order_id == displayed_order);
+
+    // The icon memory returns its colour on the next clock cycle.
+    // Colour, x, y, and write all line up.
+    always @(posedge CLOCK_50) begin
+        VGA_color <= order_memory[order_address]; // receives icon colour
+        VGA_x <= next_x;
+        VGA_y <= next_y;
+        VGA_write <= next_write && resetn;
+    end
 
 endmodule
+
+/*
+
+- order currently shows on start screen, changes when play, should be fixed
+- start and end screens
+
+*/

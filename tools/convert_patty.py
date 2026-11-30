@@ -11,8 +11,10 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets"
 # the background, so taking the patty off restores the stove art.
 # Run convert_background.py first: this reads its kitchen_preview.png.
 SIZE = 16
-STOVE_X, STOVE_Y = 224, 20    # top-left of the patty on screen (on the burners)
-SLOTS = [None, "vga_patty_raw.png", "vga_patty_cooked.png", "vga_patty_burnt.png"]
+STOVE_X, STOVE_Y = 217, 31    # top-left of the 16x16 slot, centred on the front-left burner
+                              # (the only lit burner); must match sprite_renderer.v
+# The 10x8 held-item patties fit one burner (the 14px vga_patty_* covered all four)
+SLOTS = [None, "vga_held_raw.png", "vga_held_cooked.png", "vga_held_burnt.png"]
 
 kitchen = Image.open(os.path.join(ASSETS, "kitchen_preview.png")).convert("RGBA")
 base = kitchen.crop((STOVE_X, STOVE_Y, STOVE_X + SIZE, STOVE_Y + SIZE))

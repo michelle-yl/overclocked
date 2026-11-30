@@ -8,13 +8,14 @@
  *
  * Press KEY[0] to reset the circuit.
  * It displays the kitchen background with the chef drawn on top.
+ * NEW: Outside of play it shows the title or game-over screen instead.
  */
 
 module vga_background(
     CLOCK_50, KEY, LEDR, VGA_R, VGA_G, VGA_B,
     VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK,
     player_x, player_y, order_id, required_ingredients,
-    heat_level, held, stove_state, plate
+    heat_level, held, stove_state, plate, game_state, score
 );
 
     parameter RESOLUTION = "320x240"; // "640x480" "320x240" "160x120"
@@ -50,6 +51,10 @@ module vga_background(
     input wire [1:0] stove_state;
     input wire [2:0] plate;
 
+    // NEW: Title and game-over screens
+    input wire [1:0] game_state;   // game_fsm: 0 START, 1 PLAY, 2 TIMEUP, 3 MELTDOWN
+    input wire [11:0] score;       // BCD, shown on the game-over screens
+
     output wire [9:0] LEDR;
 
     output wire [7:0] VGA_R;
@@ -80,6 +85,31 @@ module vga_background(
 
     assign LEDR[9:4] = 6'b000000;
 
+    // NEW: Title and game-over screens
+    // The kitchen renderers (chef, order, heat bar) only run during play.
+    // Outside play they are held in reset so nothing draws over the screen;
+    // leaving reset when play starts makes them repaint the kitchen
+    // (the chef renderer starts with a full CLEAR, then the order display
+    // and heat bar redraw once it is no longer busy).
+    wire kitchen_resetn = KEY[0] && (game_state == 2'd1);
+
+    // Screen renderer signals
+    wire [8:0] screen_x;
+    wire [7:0] screen_y;
+    wire [5:0] screen_color;
+    wire screen_write;
+
+    screen_renderer screen_graphics (
+        .CLOCK_50(CLOCK_50),
+        .resetn(KEY[0]),
+        .game_state(game_state),
+        .score(score),
+        .VGA_x(screen_x),
+        .VGA_y(screen_y),
+        .VGA_color(screen_color),
+        .VGA_write(screen_write)
+    );
+
     // NEW: Milestone 2
     // Each renderer has its own pixel information
 
@@ -107,7 +137,7 @@ module vga_background(
     // Draw the chef on top of the kitchen background
     sprite_renderer chef_renderer (
         .CLOCK_50(CLOCK_50),
-        .resetn(KEY[0]),
+        .resetn(kitchen_resetn),
         .player_x(player_x),
         .player_y(player_y),
 
@@ -136,7 +166,7 @@ module vga_background(
     // Draw three coloured boxes representing the current burger order
     order_display order_graphics (
         .CLOCK_50(CLOCK_50),
-        .resetn(KEY[0]),
+        .resetn(kitchen_resetn),
         .enable(order_enable),
         .order_id(order_id),
         .required_ingredients(required_ingredients),
@@ -152,7 +182,7 @@ module vga_background(
 
     heat_bar heat_graphics (
         .CLOCK_50(CLOCK_50),
-        .resetn(KEY[0]),
+        .resetn(kitchen_resetn),
         .heat_level(heat_level),
         .chef_busy(chef_busy),
         .enable(heat_enable),
@@ -165,23 +195,29 @@ module vga_background(
     // NEW: Milestone 2
     // Select which renderer controls the VGA adapter inputs
     //
-    // The chef has highest priority.
+    // NEW: The title / game-over screen comes first (the others are
+    // in reset while it is showing, so this only matters for a stray
+    // pixel in the clock cycle when play ends).
+    // The chef has highest priority of the kitchen renderers.
     // The order display has second priority.
     // The heat bar uses VGA when both are not writing.
     // (Held item, plate, and stove are drawn by the chef renderer.)
     //
     // Only one pixel can be written per clock cycle.
 
-    assign X = chef_write ? chef_x :
+    assign X = screen_write ? screen_x :
+               chef_write ? chef_x :
                order_write ? order_x : heat_x;
 
-    assign Y = chef_write ? chef_y :
+    assign Y = screen_write ? screen_y :
+               chef_write ? chef_y :
                order_write ? order_y : heat_y;
 
-    assign color = chef_write ? chef_color :
+    assign color = screen_write ? screen_color :
+                   chef_write ? chef_color :
                    order_write ? order_color : heat_color;
 
-    assign write = chef_write || order_write || heat_write;
+    assign write = screen_write || chef_write || order_write || heat_write;
 
     // Instantiate the VGA adapter
     vga_adapter VGA (
@@ -203,7 +239,9 @@ module vga_background(
     );
 
     defparam VGA.RESOLUTION = RESOLUTION; // 320x240
-    defparam VGA.BACKGROUND_IMAGE = "assets/kitchen_background.mif"; // which .mif file has the image
+    // NEW: power-up picture is the title screen (the game starts in START);
+    // the kitchen is painted by the chef renderer when play begins
+    defparam VGA.BACKGROUND_IMAGE = "assets/screen_start.mif"; // which .mif file has the image
     defparam VGA.COLOR_DEPTH = COLOR_DEPTH; // six bits per pixel
 
 endmodule

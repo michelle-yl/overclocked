@@ -26,6 +26,23 @@ for tx in range(6, 14):
         for x in range(tx * TILE, (tx + 1) * TILE):
             img.putpixel((x, y), COUNTER)
 
+# Island wood texture, matching the side counters (columns 0 and 19):
+# their 14px-wide vertical wood strip, turned on its side and repeated
+# along the island, with the same 2px dark edge underneath (floor side)
+# and a 1px dark edge on each end.
+IX0, IX1, IY0 = 6 * TILE, 14 * TILE, 8 * TILE      # x 96..223, y 128..143
+side = img.crop((0, 4 * TILE, 14, 11 * TILE))       # left counter, 14x112
+wood = side.transpose(Image.Transpose.ROTATE_270)   # 112x14, grain runs along x
+EDGE = img.getpixel((14, 5 * TILE))                 # side counter's edge colour
+for x in range(IX0, IX1):
+    for y in range(14):
+        img.putpixel((x, IY0 + y), wood.getpixel(((x - IX0) % wood.width, y)))
+    img.putpixel((x, IY0 + 14), EDGE)
+    img.putpixel((x, IY0 + 15), EDGE)
+for y in range(IY0, IY0 + TILE):
+    img.putpixel((IX0, y), EDGE)
+    img.putpixel((IX1 - 1, y), EDGE)
+
 def tile(name, tx, ty):
     # Bottom-aligned on tile (tx, ty): a 16x32 image also covers the tile above
     t = Image.open(os.path.join(ASSETS, name)).convert("RGBA")

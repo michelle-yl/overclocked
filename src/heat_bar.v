@@ -84,8 +84,8 @@ module heat_bar(
         VGA_x = BAR_X + {3'b000, column}; //224 + currnet column
         VGA_y = BAR_Y + {5'b00000, row}; //8 + current row to find pixel within that bar 
 
-        // Dark grey represents the empty part of the bar
-        VGA_color = 6'b010101;
+        // White represents the empty part of the bar
+        VGA_color = 6'b111111;
 
         // Fill the bar up to the current heat value
         if (column < displayed_heat || displayed_heat == 6'd62) begin //is the column im currently drawing less than the heat level
@@ -104,9 +104,17 @@ module heat_bar(
         end
     end
 
+    // NEW: Rounded ends
+    // Skip the corner pixels so the wall shows through and the
+    // ends of the bar look round:
+    //   rows 0 and 7: skip the 2 pixels at each end
+    //   rows 1 and 6: skip the 1 pixel at each end
+    wire corner = ((row == 3'd0 || row == 3'd7) && (column <= 6'd1 || column >= 6'd62)) ||
+                  ((row == 3'd1 || row == 3'd6) && (column == 6'd0 || column == 6'd63));
+
     // Write only when this renderer has permission
     // Also wait until the current heat value is captured
     assign VGA_write = drawing && enable && resetn &&
-                       (heat_level == displayed_heat);
+                       (heat_level == displayed_heat) && !corner;
 
 endmodule

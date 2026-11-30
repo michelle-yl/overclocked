@@ -44,8 +44,8 @@ module sprite_renderer (
     // Top-left corners on screen of the two 16x16 pictures
     parameter PLATE_X = 10'd160; // plate tile (10, 8), must match tools/convert_plate.py
     parameter PLATE_Y = 9'd128;
-    parameter STOVE_X = 10'd224; // on the burners, must match tools/convert_patty.py
-    parameter STOVE_Y = 9'd20;
+    parameter STOVE_X = 10'd217; // centred on the front-left burner, must match tools/convert_patty.py
+    parameter STOVE_Y = 9'd31;
 
     // The chef sprite is 32x32 (2x2 tiles), but the game logic treats the
     // chef as one 16x16 tile whose top-left corner is (player_x, player_y).
