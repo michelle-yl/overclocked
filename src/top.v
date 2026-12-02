@@ -382,43 +382,27 @@ module top (
 
     // ---------------- LEDs ----------------
 
-    // kitchen debugging LEDs
-    // LEDR[2:0] = held item (defs.vh: 0 empty, 1 bun, 2 lettuce,
-    //             3 raw, 4 cooked, 5 burnt)
-    // LEDR[4:3] = stove state (0 empty, 1 cooking, 2 cooked, 3 burnt)
-    // LEDR[5]   = overclock active (boost)
-    // LEDR[6]   = meltdown happened (stays on until reset)
-    assign LEDR[2:0] = held;
-    assign LEDR[4:3] = stove_state;
-    assign LEDR[5] = boost;
+    // LEDR[0]   = overclock active (boost)
+    // LEDR[8]   = last burger was correct (off after an incorrect one,
+    //             and off until the first submission)
+    // LEDR[9]   = game over (time up or meltdown)
+    // LEDR[7:1] = off
 
-    // Remember the last submission result
-    //
-    // LEDR[8] = last burger was correct
-    // LEDR[7] = last burger was incorrect
-    // These LEDs keep their state until the next submission.
-
+    // Remember the last submission result until the next submission.
     reg last_correct;
-    reg last_incorrect;
 
     always @(posedge CLOCK_50) begin
-        if (!resetn) begin
+        if (!resetn)
             last_correct <= 0;
-            last_incorrect <= 0;
-        end
-        else if (correct_order) begin
+        else if (correct_order)
             last_correct <= 1;
-            last_incorrect <= 0;
-        end
-        else if (incorrect_order) begin
+        else if (incorrect_order)
             last_correct <= 0;
-            last_incorrect <= 1;
-        end
     end
 
-    assign LEDR[6] = (game_state == 2'd3);
-    assign LEDR[7] = last_incorrect;
-    assign LEDR[8] = last_correct;
-    assign LEDR[9] = (game_state == 2'd2);
+    assign LEDR[0]   = boost;
+    assign LEDR[7:1] = 7'b0;
+    assign LEDR[8]   = last_correct;
+    assign LEDR[9]   = (game_state == 2'd2) || (game_state == 2'd3);
 
 endmodule

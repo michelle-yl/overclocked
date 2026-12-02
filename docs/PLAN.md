@@ -136,8 +136,8 @@ This table is the core of the game logic. It should become a single combinationa
 | Stove | Patty, raw | Stove empty | Starts cooking |
 | Stove | Empty | Cooked or burnt | Patty moves to chef, stove resets |
 | Assembly | Bun, lettuce, tomato, or cooked patty | That mask bit is clear | Sets bit, hands empty |
-| Assembly | Empty | Mask matches the current order | Next order loads, score +10, assembly cleared |
-| Assembly | Empty | Mask not zero, no match | Assembly cleared, flash an LED |
+| Assembly | Empty | Mask matches the current order | Next order loads, score +10, assembly cleared, `LEDR[8]` on |
+| Assembly | Empty | Mask not zero, no match | Assembly cleared, `LEDR[8]` off |
 | Trash | Anything | | Hands empty |
 
 ### 3.7 Screen layout
@@ -191,12 +191,12 @@ Holding the overclock key (`Z`) raises the game tick from 60 to 90 Hz, so the wh
 - **Boosting:** +4 (`RISE`) on every `tick_1s` pulse, stopping at 31, so 0 to 31 takes 8 s.
 - **Not boosting:** −2 (`FALL`) on every `tick_1s` pulse, stopping at 0, so 31 to 0 takes 16 s.
 - **Saturation:** a step can overshoot, so rising sets 31 when `heat > 31 − RISE`, and falling sets 0 when `heat < FALL`. Without this, 30 + 4 would wrap to 2.
-- **Warning, 24 or more:** the heat bar flashes and `LEDR[9]` blinks, with about 2 s of boost left. The check is only that the top two bits of `heat` are both 1.
+- **Warning, 24 or more:** the heat bar flashes, with about 2 s of boost left. The check is only that the top two bits of `heat` are both 1.
 
 Heat uses the existing `tick_1s` instead of a separate 4 Hz pulse, so `tick_gen` needs no extra counter. The cost is that the bar moves in visible jumps once a second. If that looks too choppy in playtesting, add a faster fixed tick and smaller steps.
 - **Meltdown, 31:** the game freezes at once, the same way it does at 0:00. The score stands, and reset starts a new game.
 
-There are no end screens, so a meltdown is shown by three things: the heat bar stays full, `LEDR[9]` stays on, and HEX5-3 stops above 0:00.
+There are no end screens, so a meltdown is shown by three things: the heat bar stays full, `LEDR[9]` (game over) stays on, and HEX5-3 stops above 0:00.
 
 **Control.** `heat_ctrl` is a two-state Moore FSM, `NORMAL` and `BOOST`, plus the heat counter. It enters `BOOST` while the key is held during play and returns to `NORMAL` on release. Its `boost` output selects the divider count in `tick_gen`, and its one-cycle `meltdown` pulse moves `game_fsm` to the Meltdown state.
 
@@ -249,7 +249,7 @@ The overclock path connects to the blocks above like this:
 ```
  overclock key -> [input_ctrl] -> [heat_ctrl] -- boost --> [tick_gen] -> game_tick, 60 or 90 Hz
                                        ^   |
-                 tick_1s, playing -----+   +-- heat, heat_warn --> renderer, LEDR
+                 tick_1s, playing -----+   +-- heat, heat_warn --> renderer
                                            +-- meltdown -------> [game_fsm]
 ```
 
@@ -445,9 +445,10 @@ If two movement keys are held, a fixed priority picks one. There is no facing di
 | `SW[9]` | Input select: keyboard or backup |
 | `HEX5-3` | Time (m ss) |
 | `HEX2-0` | Score, or last scan byte in debug mode |
-| `LEDR[9]` | Heat warning, blinking; stays on after a meltdown |
-| `LEDR[8]` | Overclock active |
-| `LEDR[7:0]` | FSM states, rejected order |
+| `LEDR[9]` | Game over (time up or meltdown) |
+| `LEDR[8]` | Last burger correct; off after an incorrect one |
+| `LEDR[7:1]` | Off |
+| `LEDR[0]` | Overclock active |
 | `VGA_*` | Video out |
 | `PS2_CLK`, `PS2_DAT` | Keyboard |
 
