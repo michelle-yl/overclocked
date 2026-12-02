@@ -27,3 +27,7 @@ transcript
 
 # Editor workspace files
 *.code-workspace
+
+# Markdown notes (local only)
+docs/PLAN.md
+docs/SCHEDULE.md
